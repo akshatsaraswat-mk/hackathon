@@ -1,0 +1,775 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Audio Player</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+            min-height: 100vh;
+            box-sizing: border-box;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .file-input-section {
+            margin-bottom: 30px;
+            padding: 20px;
+            border: 2px dashed #ddd;
+            border-radius: 8px;
+            text-align: center;
+        }
+        .file-input-section:hover {
+            border-color: #007bff;
+        }
+        input[type="file"] {
+            margin: 10px 0;
+            padding: 10px;
+        }
+        button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 10px;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        button:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+        }
+        .video-container {
+            margin-top: 30px;
+            text-align: center;
+            height: 400px; /* Fixed height container */
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-color: #f8f9fa;
+            border-radius: 8px;
+            border: 2px solid #e9ecef;
+        }
+        
+        /* Responsive adjustments for smaller screens */
+        @media (max-width: 768px) {
+            .video-container {
+                height: 300px;
+                margin: 20px 10px;
+            }
+            body {
+                padding: 15px;
+            }
+            .container {
+                padding: 20px;
+            }
+        }
+        
+        @media (max-width: 480px) {
+            .video-container {
+                height: 250px;
+            }
+        }
+        video {
+            max-width: 100%;
+            max-height: 100%;
+            width: auto;
+            height: auto;
+            border-radius: 8px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            object-fit: contain; /* Maintains aspect ratio */
+        }
+        .status {
+            margin: 20px 0;
+            padding: 15px;
+            border-radius: 5px;
+            text-align: center;
+        }
+        .status.success {
+            background-color: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .status.error {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        .status.info {
+            background-color: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+        }
+        .controls {
+            margin: 20px 0;
+            text-align: center;
+        }
+        .time-display {
+            font-family: monospace;
+            font-size: 18px;
+            margin: 15px 0;
+            text-align: center;
+        }
+        .captions-display {
+            margin-top: 20px;
+            padding: 15px;
+            background-color: #f0f0f0;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        .captions-display h3 {
+            color: #333;
+            margin-bottom: 10px;
+            text-align: center;
+        }
+        .captions-display {
+            margin-top: 20px;
+            padding: 15px;
+            background-color: #f0f0f0;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        .captions-display h3 {
+            color: #333;
+            margin-bottom: 10px;
+            text-align: center;
+        }
+        .captions-text {
+            font-family: monospace;
+            font-size: 18px;
+            line-height: 1.6;
+            white-space: pre-wrap; /* Preserve line breaks and spaces */
+            text-align: center;
+            min-height: 80px; /* Ensure consistent height */
+            background-color: #e8f4fd;
+            padding: 20px;
+            border-radius: 8px;
+            border: 2px solid #007bff;
+            color: #333;
+            font-weight: 500;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="file-input-section">
+            <h3>Select Audio/Video File</h3>
+            <input type="file" id="fileInput" accept="audio/*,video/*" />
+            <br>
+            <button id="playButton" onclick="playFile()">▶️ Play</button>
+            <button id="pauseButton" onclick="pauseVideo()" disabled>⏸️ Pause</button>
+            <button id="stopButton" onclick="stopVideo()" disabled>⏹️ Stop</button>
+            <button id="captionButton" onclick="toggleCaptions()" disabled>📝 Captions</button>
+            <br>
+            <button onclick="setDefaultFile()">📁 Use Default MP4 File</button>
+            <button onclick="clearFile()">🗑️ Clear File</button>
+        </div>
+
+        <div id="captionStatus" class="status info" style="display: none;">
+            <div id="captionMessage">Ready to generate captions</div>
+            <div id="captionProgress" style="margin-top: 10px;">
+                <div style="background-color: #e9ecef; height: 20px; border-radius: 10px; overflow: hidden;">
+                    <div id="progressBar" style="background-color: #007bff; height: 100%; width: 0%; transition: width 0.3s ease;"></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="status" class="status info">
+            Ready to play audio/video files
+        </div>
+
+        <div class="time-display">
+            <span id="currentTime">00:00</span> / <span id="totalTime">00:00</span>
+        </div>
+
+        <div class="video-container">
+            <!-- <video id="videoPlayer" controls style="display: none;"> -->
+            <video id="videoPlayer" style="display: none;">
+                Your browser does not support the video tag.
+            </video>
+        </div>
+
+        <!-- Captions Display Section -->
+        <div id="captionsDisplay" class="captions-display" style="display: none;">
+            <h3>📝 Captions</h3>
+            <div id="captionsText" class="captions-text">
+                <!-- Caption text will be displayed here -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentFile = null;
+        let videoPlayer = null;
+
+        // Initialize when page loads
+        document.addEventListener('DOMContentLoaded', function() {
+            videoPlayer = document.getElementById('videoPlayer');
+            setupVideoEventListeners();
+        });
+
+        function setupVideoEventListeners() {
+            videoPlayer.addEventListener('loadedmetadata', function() {
+                updateTotalTime();
+                showStatus('Video loaded successfully!', 'success');
+            });
+
+            videoPlayer.addEventListener('timeupdate', function() {
+                updateCurrentTime();
+            });
+
+            videoPlayer.addEventListener('ended', function() {
+                showStatus('Playback completed!', 'info');
+                resetButtons();
+                
+                // Show completion message in captions
+                const captionsText = document.getElementById('captionsText');
+                if (captionsText) {
+                    captionsText.textContent = '✅ Playback Completed!';
+                }
+            });
+
+            videoPlayer.addEventListener('error', function() {
+                showStatus('Error playing file: ' + videoPlayer.error.message, 'error');
+            });
+            
+            // Prevent default video controls and context menu
+            videoPlayer.addEventListener('contextmenu', function(e) {
+                e.preventDefault();
+            });
+            
+            // Prevent keyboard shortcuts
+            videoPlayer.addEventListener('keydown', function(e) {
+                e.preventDefault();
+            });
+        }
+
+        function playFile() {
+            const fileInput = document.getElementById('fileInput');
+            const file = fileInput.files[0];
+
+            if (!file && !currentFile) {
+                showStatus('Please select a file first!', 'error');
+                return;
+            }
+
+            const fileToPlay = file || currentFile;
+            
+            if (fileToPlay) {
+                // If video already has a source, just play it
+                if (videoPlayer.src && videoPlayer.src !== '') {
+                    videoPlayer.play().then(() => {
+                        showStatus('Playing: ' + fileToPlay.name, 'success');
+                        enablePlaybackControls();
+                        
+                        // Show playing message in captions
+                        const captionsText = document.getElementById('captionsText');
+                        if (captionsText) {
+                            captionsText.textContent = '▶️ Playing...';
+                        }
+                    }).catch(error => {
+                        showStatus('Error playing file: ' + error.message, 'error');
+                    });
+                } else {
+                    // First time loading the file
+                    const url = URL.createObjectURL(fileToPlay);
+                    videoPlayer.src = url;
+                    videoPlayer.style.display = 'block';
+                    
+                    // Check for existing captions after video loads
+                    setTimeout(() => {
+                        checkForExistingCaptions();
+                    }, 1000);
+                    
+                    videoPlayer.play().then(() => {
+                        showStatus('Playing: ' + fileToPlay.name, 'success');
+                        enablePlaybackControls();
+                        
+                        // Show playing message in captions
+                        const captionsText = document.getElementById('captionsText');
+                        if (captionsText) {
+                            captionsText.textContent = '▶️ Playing...';
+                        }
+                    }).catch(error => {
+                        showStatus('Error playing file: ' + error.message, 'error');
+                    });
+                }
+            }
+        }
+
+        function checkForExistingCaptions() {
+            console.log('Checking for existing captions...');
+            
+            // Look for VTT files in the current directory
+            fetch('/list-captions')
+                .then(response => response.json())
+                .then(data => {
+                    if (data.captions && data.captions.length > 0) {
+                        // Use the most recent VTT file
+                        const latestVtt = data.captions.find(f => f.endsWith('.vtt'));
+                        if (latestVtt) {
+                            console.log('Found existing captions:', latestVtt);
+                            loadCaptions(latestVtt);
+                            
+                            // Also display captions as text
+                            const vttUrl = `/captions/${latestVtt}`;
+                            fetchVttAndDisplay(vttUrl);
+                        }
+                    } else {
+                        console.log('No existing captions found');
+                    }
+                })
+                .catch(error => {
+                    console.error('Error checking for captions:', error);
+                });
+        }
+
+        function loadCaptions(filename) {
+            console.log('Loading captions for file:', filename);
+            
+            // Remove existing tracks
+            const vttFiles = document.querySelectorAll('track[src*=".vtt"]');
+            vttFiles.forEach(track => track.remove());
+            
+            if (filename) {
+                // Create the full URL path to the VTT file
+                const vttUrl = `/captions/${filename}`;
+                console.log('Creating track with URL:', vttUrl);
+                
+                // Load and parse VTT file for text display
+                fetchVttAndDisplay(vttUrl);
+                
+                const track = document.createElement('track');
+                track.kind = 'subtitles';
+                track.label = 'English';
+                track.srclang = 'en';
+                track.src = vttUrl;
+                track.default = true;
+                
+                // Add event listeners to track
+                track.addEventListener('load', () => {
+                    console.log('Track loaded successfully:', vttUrl);
+                    // Explicitly enable the track
+                    track.mode = 'showing';
+                    console.log('Track mode set to showing');
+                    
+                    // Verify track is available
+                    setTimeout(() => {
+                        console.log('Track verification - Total tracks:', videoPlayer.textTracks.length);
+                        if (videoPlayer.textTracks.length > 0) {
+                            console.log('First track mode:', videoPlayer.textTracks[0].mode);
+                            console.log('First track readyState:', videoPlayer.textTracks[0].readyState);
+                            
+                            // Force enable captions
+                            forceEnableCaptions();
+                        }
+                    }, 100);
+                });
+                
+                track.addEventListener('error', (e) => {
+                    console.error('Track failed to load:', e);
+                });
+                
+                videoPlayer.appendChild(track);
+                console.log('Track added to video player. Total tracks:', videoPlayer.textTracks.length);
+                
+                // Enable captions button
+                document.getElementById('captionButton').disabled = false;
+            } else {
+                console.log('No filename provided for captions');
+            }
+        }
+
+        function fetchVttAndDisplay(vttUrl) {
+            fetch(vttUrl)
+                .then(response => response.text())
+                .then(vttContent => {
+                    console.log('VTT content loaded, parsing...');
+                    const captions = parseVttContent(vttContent);
+                    currentCaptions = captions; // Store globally
+                    displayCaptions(captions);
+                })
+                .catch(error => {
+                    console.error('Error loading VTT file:', error);
+                });
+        }
+
+        function parseVttContent(vttContent) {
+            const lines = vttContent.split('\n');
+            const captions = [];
+            let currentCaption = null;
+            
+            for (let i = 0; i < lines.length; i++) {
+                const line = lines[i].trim();
+                
+                // Skip WEBVTT header and empty lines
+                if (line === 'WEBVTT' || line === '' || line.startsWith('NOTE')) {
+                    continue;
+                }
+                
+                // Check if line contains timestamp (format: 00:00:00.000 --> 00:00:00.000)
+                if (line.includes(' --> ')) {
+                    if (currentCaption) {
+                        captions.push(currentCaption);
+                    }
+                    
+                    // Parse start and end times
+                    const [startTime, endTime] = line.split(' --> ');
+                    const startSeconds = parseTimeToSeconds(startTime);
+                    const endSeconds = parseTimeToSeconds(endTime);
+                    
+                    currentCaption = { 
+                        timestamp: line, 
+                        startTime: startSeconds,
+                        endTime: endSeconds,
+                        text: '' 
+                    };
+                } else if (currentCaption && line !== '') {
+                    // This is caption text
+                    if (currentCaption.text) {
+                        currentCaption.text += '\n' + line;
+                    } else {
+                        currentCaption.text = line;
+                    }
+                }
+            }
+            
+            // Add the last caption
+            if (currentCaption) {
+                captions.push(currentCaption);
+            }
+            
+            console.log('Parsed captions:', captions);
+            return captions;
+        }
+
+        function parseTimeToSeconds(timeStr) {
+            // Convert VTT time format (HH:MM:SS,mmm) to seconds
+            const parts = timeStr.split(':');
+            const hours = parseInt(parts[0]) || 0;
+            const minutes = parseInt(parts[1]) || 0;
+            const seconds = parseFloat(parts[2].replace(',', '.')) || 0;
+            
+            return hours * 3600 + minutes * 60 + seconds;
+        }
+
+        function updateCurrentCaption(currentTime) {
+            if (!currentCaptions || currentCaptions.length === 0) return;
+            
+            // Find the current caption based on time
+            let currentCaption = null;
+            for (const caption of currentCaptions) {
+                if (currentTime >= caption.startTime && currentTime <= caption.endTime) {
+                    currentCaption = caption;
+                    break;
+                }
+            }
+            
+            // Update the display to show only the current caption
+            const captionsText = document.getElementById('captionsText');
+            if (captionsText) {
+                if (currentCaption) {
+                    // Show only the current caption text (no timestamp)
+                    captionsText.textContent = currentCaption.text;
+                } else {
+                    // No caption for current time - show a placeholder
+                    captionsText.textContent = 'No caption for current time';
+                }
+            }
+        }
+
+        function displayCaptions(captions) {
+            const captionsDisplay = document.getElementById('captionsDisplay');
+            const captionsText = document.getElementById('captionsText');
+            
+            if (captions && captions.length > 0) {
+                // Show initial state - no caption selected yet
+                captionsText.textContent = 'Ready to play - captions will appear here as video plays';
+                captionsDisplay.style.display = 'block';
+                
+                console.log('Captions loaded successfully - ready to display current caption');
+            } else {
+                console.log('No captions to display');
+                captionsDisplay.style.display = 'none';
+            }
+        }
+
+        function forceEnableCaptions() {
+            if (videoPlayer.textTracks.length > 0) {
+                const track = videoPlayer.textTracks[0];
+                track.mode = 'showing';
+                console.log('Forced captions to showing mode');
+            }
+        }
+
+        function setDefaultFile() {
+            const defaultPath = '/Users/akshatsaraswat/Downloads/730AA3E6-F264-4707-8749-F24F7149F5F5.mp4';
+            
+            // Create a file input element to simulate file selection
+            const input = document.createElement('input');
+            input.type = 'file';
+            input.accept = 'video/*';
+            
+            // Try to create a File object from the path (this won't work in browser due to security)
+            // Instead, we'll show a message about the limitation
+            showStatus('Note: Browser security prevents direct access to local file paths. Please manually select the MP4 file from your Downloads folder.', 'info');
+            
+            // Update the file input to show the selected path
+            document.getElementById('fileInput').value = defaultPath;
+            currentFile = { name: '730AA3E6-F264-4707-8749-F24F7149F5F5.mp4' };
+        }
+
+        function pauseVideo() {
+            if (videoPlayer) {
+                videoPlayer.pause();
+                showStatus('Video paused', 'info');
+                // Enable play button and disable pause button when paused
+                document.getElementById('playButton').disabled = false;
+                document.getElementById('pauseButton').disabled = true;
+                
+                // Show paused message in captions
+                const captionsText = document.getElementById('captionsText');
+                if (captionsText) {
+                    captionsText.textContent = '⏸️ Video Paused';
+                }
+            }
+        }
+
+        function stopVideo() {
+            if (videoPlayer) {
+                videoPlayer.pause();
+                videoPlayer.currentTime = 0;
+                showStatus('Video stopped', 'info');
+                resetButtons();
+                
+                // Show stopped message in captions
+                const captionsText = document.getElementById('captionsText');
+                if (captionsText) {
+                    captionsText.textContent = '⏹️ Video Stopped';
+                }
+            }
+        }
+
+        function clearFile() {
+            document.getElementById('fileInput').value = '';
+            currentFile = null;
+            if (videoPlayer) {
+                videoPlayer.src = '';
+                videoPlayer.style.display = 'none';
+            }
+            
+            // Clear captions display
+            const captionsDisplay = document.getElementById('captionsDisplay');
+            captionsDisplay.style.display = 'none';
+            
+            // Reset captions array
+            currentCaptions = [];
+            
+            showStatus('File cleared', 'info');
+            resetButtons();
+        }
+
+        function enablePlaybackControls() {
+            document.getElementById('playButton').disabled = true;
+            document.getElementById('pauseButton').disabled = false;
+            document.getElementById('stopButton').disabled = false;
+            document.getElementById('captionButton').disabled = false;
+        }
+
+        function resetButtons() {
+            document.getElementById('playButton').disabled = false;
+            document.getElementById('pauseButton').disabled = true;
+            document.getElementById('stopButton').disabled = true;
+            document.getElementById('captionButton').disabled = true;
+        }
+
+        function updateCurrentTime() {
+            const current = videoPlayer.currentTime;
+            document.getElementById('currentTime').textContent = formatTime(current);
+            
+            // Update current caption highlight if captions are loaded
+            updateCurrentCaption(current);
+        }
+
+        function updateTotalTime() {
+            const total = videoPlayer.duration;
+            document.getElementById('totalTime').textContent = formatTime(total);
+        }
+
+        function formatTime(seconds) {
+            if (isNaN(seconds)) return '00:00';
+            const mins = Math.floor(seconds / 60);
+            const secs = Math.floor(seconds % 60);
+            return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+        }
+
+        function showStatus(message, type) {
+            const statusDiv = document.getElementById('status');
+            statusDiv.textContent = message;
+            statusDiv.className = `status ${type}`;
+        }
+
+        // File input change handler
+        document.getElementById('fileInput').addEventListener('change', function(event) {
+            const file = event.target.files[0];
+            if (file) {
+                currentFile = file;
+                showStatus('File selected: ' + file.name, 'success');
+                
+                // Auto-play if it's a video file
+                if (file.type.startsWith('video/')) {
+                    showStatus('Video file detected. Generating captions...', 'info');
+                    // Start caption generation for video files
+                    generateCaptions(file);
+                } else if (file.type.startsWith('audio/')) {
+                    showStatus('Audio file detected. Click Play to start playback.', 'info');
+                }
+            }
+        });
+
+        // Caption generation functions
+        let currentCaptionJob = null;
+        let currentCaptions = []; // Store parsed captions globally
+
+        async function generateCaptions(file) {
+            try {
+                // Show caption status
+                const captionStatus = document.getElementById('captionStatus');
+                const captionMessage = document.getElementById('captionMessage');
+                const progressBar = document.getElementById('progressBar');
+                
+                captionStatus.style.display = 'block';
+                captionMessage.textContent = 'Uploading file and starting caption generation...';
+                progressBar.style.width = '10%';
+                
+                // Create FormData for file upload
+                const formData = new FormData();
+                formData.append('file', file);
+                
+                // Start caption generation
+                const response = await fetch('/generate-captions', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                if (!response.ok) {
+                    throw new Error('Failed to start caption generation');
+                }
+                
+                const result = await response.json();
+                currentCaptionJob = result.job_id;
+                
+                // Start polling for status
+                pollCaptionStatus();
+                
+            } catch (error) {
+                console.error('Error generating captions:', error);
+                showStatus('Error generating captions: ' + error.message, 'error');
+                hideCaptionStatus();
+            }
+        }
+
+        function pollCaptionStatus() {
+            if (!currentCaptionJob) return;
+            
+            fetch(`/caption-status/${currentCaptionJob}`)
+                .then(response => response.json())
+                .then(data => {
+                    updateCaptionProgress(data);
+                    
+                    if (data.status === 'completed') {
+                        // Captions generated successfully
+                        showStatus('Captions generated! Starting video playback...', 'success');
+                        hideCaptionStatus();
+                        
+                        console.log('Caption generation completed. Response data:', data);
+                        
+                        // Load captions first, then auto-play the video
+                        if (data.vtt_file) {
+                            console.log('VTT file found:', data.vtt_file);
+                            loadCaptions(data.vtt_file);
+                            
+                            // Also display captions as text
+                            const vttUrl = `/captions/${data.vtt_file}`;
+                            fetchVttAndDisplay(vttUrl);
+                            
+                            // Give a bit more time for captions to load
+                            setTimeout(() => {
+                                playFile();
+                            }, 2000);
+                        } else {
+                            console.log('No VTT file in response');
+                            setTimeout(() => {
+                                playFile();
+                            }, 1000);
+                        }
+                        
+                    } else if (data.status === 'error') {
+                        showStatus('Caption generation failed: ' + data.message, 'error');
+                        hideCaptionStatus();
+                    } else {
+                        // Still processing, continue polling
+                        setTimeout(pollCaptionStatus, 2000);
+                    }
+                })
+                .catch(error => {
+                    console.error('Error polling caption status:', error);
+                    setTimeout(pollCaptionStatus, 2000);
+                });
+        }
+
+        function updateCaptionProgress(data) {
+            const captionMessage = document.getElementById('captionMessage');
+            const progressBar = document.getElementById('progressBar');
+            
+            captionMessage.textContent = data.message;
+            progressBar.style.width = data.progress + '%';
+        }
+
+        function hideCaptionStatus() {
+            const captionStatus = document.getElementById('captionStatus');
+            captionStatus.style.display = 'none';
+            currentCaptionJob = null;
+        }
+
+        function toggleCaptions() {
+            console.log('Toggle captions called. Text tracks:', videoPlayer.textTracks.length);
+            if (videoPlayer.textTracks.length > 0) {
+                const track = videoPlayer.textTracks[0];
+                console.log('Track found:', track);
+                if (track.mode === 'showing') {
+                    track.mode = 'hidden';
+                    document.getElementById('captionButton').textContent = '📝 Captions';
+                    showStatus('Captions turned off', 'info');
+                } else {
+                    track.mode = 'showing';
+                    document.getElementById('captionButton').textContent = '📝 Captions ON';
+                    showStatus('Captions turned on', 'info');
+                }
+            } else {
+                console.log('No text tracks available');
+                // Try to check for existing captions
+                checkForExistingCaptions();
+                showStatus('No captions available. Please wait for caption generation to complete.', 'info');
+            }
+        }
+    </script>
+</body>
+</html> 
